@@ -1,5 +1,30 @@
 # Kakao Book Search (Obsidian Plugin)
 
+Search for books using the Kakao Book Search API and create a note automatically
+from the selected result, with cover image, authors, translators, publisher, ISBN,
+and description.
+
+**Features**
+- Search books by title, author, or ISBN from the command palette or ribbon icon
+- Keyboard navigation through results (arrow keys + Enter)
+- Auto-generated notes using either the built-in default template or a fully
+  customizable template you edit directly in the settings tab
+- Configurable note location, filename format, and auto-open behavior
+- Built-in connection test for your Kakao REST API key
+
+**Setup**
+1. Get a free REST API key at [developers.kakao.com](https://developers.kakao.com)
+   (Apps → create an app → copy the **REST API key** from the app summary page)
+2. Install the plugin and enable it in Community plugins
+3. Paste the REST API key into the plugin settings (do **not** include the
+   `KakaoAK` prefix — just the key itself)
+4. Open the search command and start creating book notes
+
+See the Korean sections below for a detailed, step-by-step walkthrough
+(API key setup, building from source, template variables, etc).
+
+---
+
 카카오 책 검색 API로 책을 검색하고, 검색 결과에서 책을 고르면
 표지·저자·역자·출판사 등의 정보가 담긴 노트를 자동으로 만들어주는
 옵시디언 플러그인입니다.
@@ -71,6 +96,7 @@ npm run build # main.ts -> main.js 로 빌드
 {{date}} 또는 {{publishDate}}     (출간일, YYYY-MM-DD)
 {{year}}                          (출간 연도만)
 {{now}}                           (노트 생성 시각, 예: 2026/08/05(Wed) 14:32)
+{{now_date}}                      (노트 생성 날짜, YYYY-MM-DD — 옵시디언 Date 타입 프로퍼티와 호환)
 ```
 
 같은 값을 가리키는 변수가 두 가지씩 있는 건(`{{authors}}`/`{{author}}`, `{{thumbnail}}`/`{{coverUrl}}` 등)

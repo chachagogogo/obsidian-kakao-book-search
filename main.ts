@@ -94,6 +94,14 @@ function formatNow(): string {
 	}) ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+/* 현재 날짜를 "YYYY-MM-DD" 형식으로 돌려줍니다. 옵시디언의 Date 타입
+   프로퍼티가 인식하는 형식이 바로 이 형식이라, {{now}}와 별도로 둡니다. */
+function formatNowDate(): string {
+	const d = new Date();
+	const pad = (n: number) => String(n).padStart(2, "0");
+	return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 /* 파일 이름이나 템플릿에 쓸 수 있는 치환 변수와 실제 값을 매핑합니다. */
 function buildReplacements(book: KakaoBookDocument): Record<string, string> {
 	const isbn = book.isbn?.split(" ").pop() ?? book.isbn ?? "";
@@ -119,6 +127,7 @@ function buildReplacements(book: KakaoBookDocument): Record<string, string> {
 		"{{publishDate}}": dateOnly,
 		"{{year}}": yearOnly,
 		"{{now}}": formatNow(),
+		"{{now_date}}": formatNowDate(),
 	};
 }
 
@@ -147,7 +156,7 @@ export default class KakaoBookSearchPlugin extends Plugin {
 		});
 
 		this.addCommand({
-			id: "open-kakao-book-search",
+			id: "search-books",
 			name: "책 검색해서 노트 만들기",
 			callback: () => {
 				new BookSearchModal(this.app, this).open();
@@ -158,7 +167,11 @@ export default class KakaoBookSearchPlugin extends Plugin {
 	}
 
 	async loadSettings() {
-		this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+		this.settings = Object.assign(
+			{},
+			DEFAULT_SETTINGS,
+			(await this.loadData()) as Partial<KakaoBookSearchSettings>
+		);
 	}
 
 	async saveSettings() {
@@ -391,7 +404,9 @@ class BookSearchModal extends SuggestModal<KakaoBookDocument> {
 	}
 
 	onChooseSuggestion(book: KakaoBookDocument) {
-		this.plugin.createNoteForBook(book);
+		// createNoteForBook은 비동기(Promise)지만, SuggestModal의 이 메서드는
+		// Promise를 기다리지 않는 구조라 void로 "의도적으로 기다리지 않음"을 표시합니다.
+		void this.plugin.createNoteForBook(book);
 	}
 }
 
@@ -495,7 +510,7 @@ class KakaoBookSearchSettingTab extends PluginSettingTab {
 			text: "켜면 아래 텍스트박스에 입력한 커스텀 템플릿을 사용하고, 끄면 기본 템플릿을 사용합니다.",
 		});
 		templateSetting.descEl.createEl("div", {
-			text: "사용 가능한 변수: {{title}} {{authors}}/{{author}} {{translators}} {{publisher}} {{isbn}} {{price}} {{sale_price}} {{status}} {{thumbnail}}/{{coverUrl}} {{url}}/{{link}} {{contents}} {{date}}/{{publishDate}} {{year}} {{now}}",
+			text: "사용 가능한 변수: {{title}} {{authors}}/{{author}} {{translators}} {{publisher}} {{isbn}} {{price}} {{sale_price}} {{status}} {{thumbnail}}/{{coverUrl}} {{url}}/{{link}} {{contents}} {{date}}/{{publishDate}} {{year}} {{now}} {{now_date}}",
 		});
 		templateSetting.descEl.createEl("div", { text: "기본 템플릿 예시:" });
 		templateSetting.descEl.createEl("pre", {
