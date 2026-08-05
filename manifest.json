@@ -1,0 +1,10 @@
+{
+  "id": "kakao-book-search",
+  "name": "Kakao Book Search",
+  "version": "1.0.0",
+  "minAppVersion": "0.15.0",
+  "description": "카카오 책 검색 API로 책을 검색하고, 표지/저자/역자/출판사 정보를 담은 노트를 자동으로 생성합니다.",
+  "author": "haeseung",
+  "authorUrl": "",
+  "isDesktopOnly": false
+}

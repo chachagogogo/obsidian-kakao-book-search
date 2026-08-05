@@ -1,0 +1,75 @@
+.kakao-book-search-suggestion {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 6px 4px;
+}
+
+.kakao-book-search-cover {
+	width: 40px;
+	height: 58px;
+	object-fit: cover;
+	flex-shrink: 0;
+	border-radius: 2px;
+	background-color: var(--background-modifier-border);
+}
+
+.kakao-book-search-cover-empty {
+	width: 40px;
+	height: 58px;
+	flex-shrink: 0;
+	border-radius: 2px;
+	background-color: var(--background-modifier-border);
+}
+
+.kakao-book-search-info {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+
+.kakao-book-search-title {
+	font-weight: 600;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.kakao-book-search-meta {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.kakao-book-search-template-example {
+	background-color: var(--background-secondary);
+	border-radius: 4px;
+	padding: 8px 10px;
+	font-size: var(--font-ui-smaller);
+	white-space: pre-wrap;
+	overflow-x: auto;
+}
+
+.kakao-book-search-template-setting {
+	flex-direction: column;
+	align-items: stretch;
+}
+
+.kakao-book-search-template-setting .setting-item-info {
+	margin-bottom: 8px;
+}
+
+.kakao-book-search-template-setting .setting-item-control {
+	width: 100%;
+	max-width: 100%;
+}
+
+.kakao-book-search-template-textarea {
+	width: 100%;
+	min-height: 220px;
+	font-family: var(--font-monospace);
+	font-size: var(--font-ui-smaller);
+}

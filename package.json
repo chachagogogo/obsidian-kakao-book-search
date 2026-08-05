@@ -1,0 +1,21 @@
+{
+  "name": "kakao-book-search",
+  "version": "1.0.0",
+  "description": "Obsidian plugin: search books via Kakao Book Search API and create notes from a template.",
+  "main": "main.js",
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "build": "node esbuild.config.mjs production"
+  },
+  "keywords": [],
+  "author": "haeseung",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "builtin-modules": "^3.3.0",
+    "esbuild": "^0.20.0",
+    "obsidian": "latest",
+    "tslib": "2.4.0",
+    "typescript": "^5.4.0"
+  }
+}
