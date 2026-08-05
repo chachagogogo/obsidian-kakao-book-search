@@ -1,0 +1,61 @@
+[tools]
+# GitHub Actions 릴리즈 워크플로우(.github/workflows/release.yml)와
+# 같은 버전으로 맞춰뒀습니다.
+node = "20"
+
+[tasks.release]
+description = "버전을 입력받아 manifest.json/versions.json을 갱신하고 태그를 push합니다"
+raw = true
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+
+CURRENT_VERSION=$(node -pe "require('./manifest.json').version")
+echo "현재 버전: ${CURRENT_VERSION}"
+
+read -rp "새 버전을 입력하세요 (예: 1.0.2): " NEW_VERSION
+
+if [[ -z "${NEW_VERSION}" ]]; then
+  echo "버전을 입력하지 않았습니다. 취소합니다."
+  exit 1
+fi
+
+if [[ "${NEW_VERSION}" == "${CURRENT_VERSION}" ]]; then
+  echo "현재 버전과 동일합니다. 취소합니다."
+  exit 1
+fi
+
+read -rp "${CURRENT_VERSION} -> ${NEW_VERSION} 로 릴리즈할까요? (y/n): " CONFIRM
+if [[ "${CONFIRM}" != "y" && "${CONFIRM}" != "Y" ]]; then
+  echo "취소했습니다."
+  exit 0
+fi
+
+# manifest.json의 version 필드를 새 버전으로 갱신
+node -e "
+const fs = require('fs');
+const manifest = JSON.parse(fs.readFileSync('manifest.json', 'utf8'));
+manifest.version = '${NEW_VERSION}';
+fs.writeFileSync('manifest.json', JSON.stringify(manifest, null, 2) + '\n');
+"
+
+# versions.json에 '새 버전: minAppVersion' 매핑 추가
+node -e "
+const fs = require('fs');
+const manifest = JSON.parse(fs.readFileSync('manifest.json', 'utf8'));
+const versions = JSON.parse(fs.readFileSync('versions.json', 'utf8'));
+versions['${NEW_VERSION}'] = manifest.minAppVersion;
+fs.writeFileSync('versions.json', JSON.stringify(versions, null, 2) + '\n');
+"
+
+echo "manifest.json / versions.json을 ${NEW_VERSION}로 갱신했습니다."
+
+git add manifest.json versions.json
+git commit -m "Release ${NEW_VERSION}"
+git push origin HEAD
+
+git tag "${NEW_VERSION}"
+git push origin "${NEW_VERSION}"
+
+echo "✅ ${NEW_VERSION} 태그를 push했습니다. GitHub Actions에서 빌드/릴리즈가 자동으로 진행됩니다."
+"""
