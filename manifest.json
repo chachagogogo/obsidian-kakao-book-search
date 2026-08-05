@@ -1,7 +1,7 @@
 {
   "id": "kakao-book-search",
   "name": "Kakao Book Search",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "minAppVersion": "1.4.0",
   "description": "Search books via the Kakao Book Search API and create notes with cover, authors, publisher, and description.",
   "author": "haeseung",
