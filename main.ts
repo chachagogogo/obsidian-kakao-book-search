@@ -3,6 +3,7 @@ import {
 	Plugin,
 	PluginSettingTab,
 	Setting,
+	SettingDefinitionItem,
 	SuggestModal,
 	Notice,
 	requestUrl,
@@ -413,6 +414,58 @@ class BookSearchModal extends SuggestModal<KakaoBookDocument> {
 /* ------------------------------------------------------------------ */
 /* 설정 탭                                                              */
 /* ------------------------------------------------------------------ */
+
+/* 설정 화면 설명문(링크·굵은 글씨·여러 줄)을 만드는 함수들입니다.
+   새 방식(getSettingDefinitions)과 옛 방식(display) 양쪽에서 같이 씁니다. */
+function buildApiKeyDesc(): DocumentFragment {
+	const frag = createFragment();
+	const line1 = frag.createDiv();
+	line1.appendText("카카오 ");
+	line1.createEl("a", {
+		text: "디벨로퍼스(developers.kakao.com)",
+		href: "https://developers.kakao.com",
+	});
+	line1.appendText(' 앱의 "요약 정보" 화면에 있는 REST API 키를 입력하세요.');
+
+	const line2 = frag.createDiv();
+	line2.createEl("b", { text: '⚠️ 앞에 "KakaoAK"라는 글자는 붙이지 마세요.' });
+	line2.appendText(" 키 값(영문/숫자 32자리)만 그대로 붙여넣으세요.");
+
+	frag.createDiv({ text: "예시: 0228080a4c60fa527c0680e9b0a1241a" });
+	return frag;
+}
+
+function buildTemplateDesc(): DocumentFragment {
+	const frag = createFragment();
+	frag.createDiv({
+		text: "켜면 아래 텍스트박스에 입력한 커스텀 템플릿을 사용하고, 끄면 기본 템플릿을 사용합니다.",
+	});
+	frag.createDiv({
+		text: "사용 가능한 변수: {{title}} {{authors}}/{{author}} {{translators}} {{publisher}} {{isbn}} {{price}} {{sale_price}} {{status}} {{thumbnail}}/{{coverUrl}} {{url}}/{{link}} {{contents}} {{date}}/{{publishDate}} {{year}} {{now}} {{now_date}}",
+	});
+	frag.createDiv({ text: "기본 템플릿 예시:" });
+	frag.createEl("pre", {
+		cls: "kakao-book-search-template-example",
+		text: DEFAULT_TEMPLATE,
+	});
+	return frag;
+}
+
+const TEST_DESC =
+	"입력한 API 키로 실제 카카오 서버에 테스트 검색 요청을 보내 정상 작동하는지 확인합니다.";
+const FOLDER_DESC =
+	"생성된 책 노트가 저장될 폴더 경로입니다. 비워두면 Vault 최상위에 생성됩니다. 예: Books";
+const FILENAME_DESC =
+	"생성될 노트의 파일명 형식입니다. 사용 가능한 변수: {{title}} {{authors}} {{translators}} {{publisher}} {{isbn}} {{date}}";
+const CUSTOM_TEMPLATE_DESC =
+	"위 토글이 켜져 있을 때 실제로 사용되는 템플릿입니다. 기본 템플릿을 그대로 복사해서 자유롭게 고쳐 쓰세요.";
+
+/* 사용자가 입력한 API 키에서 공백(앞뒤/중간)과, 실수로 같이 붙여넣었을 수
+   있는 "KakaoAK" 접두어를 제거합니다. */
+function cleanApiKey(value: string): string {
+	return value.replace(/\s+/g, "").replace(/^KakaoAK/i, "");
+}
+
 class KakaoBookSearchSettingTab extends PluginSettingTab {
 	plugin: KakaoBookSearchPlugin;
 
@@ -421,64 +474,147 @@ class KakaoBookSearchSettingTab extends PluginSettingTab {
 		this.plugin = plugin;
 	}
 
+	/* 연결 테스트 버튼을 Setting 한 줄에 붙입니다. (새/옛 방식 공용) */
+	private addTestButton(setting: Setting): void {
+		setting.addButton((button) =>
+			button
+				.setButtonText("테스트 요청 보내기")
+				.setCta()
+				.onClick(async () => {
+					button.setDisabled(true);
+					button.setButtonText("테스트 중...");
+					await this.plugin.testApiKey();
+					button.setDisabled(false);
+					button.setButtonText("테스트 요청 보내기");
+				})
+		);
+	}
+
+	/* 커스텀 템플릿 텍스트박스를 Setting 한 줄에 붙입니다. (새/옛 방식 공용)
+	   기본 textarea 컨트롤은 폭이 좁아서, 넓은 편집 영역을 쓰려고 직접 그립니다. */
+	private addTemplateTextArea(setting: Setting): void {
+		setting.setClass("kakao-book-search-template-setting").addTextArea((text) => {
+			text
+				.setPlaceholder(DEFAULT_TEMPLATE)
+				.setValue(this.plugin.settings.customTemplateText)
+				.onChange(async (value) => {
+					this.plugin.settings.customTemplateText = value;
+					await this.plugin.saveSettings();
+				});
+			text.inputEl.rows = 12;
+			text.inputEl.addClass("kakao-book-search-template-textarea");
+		});
+	}
+
+	/**
+	 * 옵시디언 1.13.0부터 쓰는 "선언형" 설정 방식입니다.
+	 * 화면을 직접 그리는 대신 "어떤 설정이 있는지" 목록만 돌려주면
+	 * 옵시디언이 화면을 그려주고, 설정 검색창에도 자동으로 노출됩니다.
+	 */
+	getSettingDefinitions(): SettingDefinitionItem[] {
+		return [
+			{
+				name: "카카오 REST API 키",
+				desc: buildApiKeyDesc(),
+				aliases: ["kakao", "api key", "카카오", "API"],
+				control: { type: "text", key: "apiKey", placeholder: "REST API 키" },
+			},
+			{
+				name: "연결 테스트",
+				desc: TEST_DESC,
+				render: (setting) =>
+					this.addTestButton(setting.setName("연결 테스트").setDesc(TEST_DESC)),
+			},
+			{
+				name: "책 노트 저장 경로",
+				desc: FOLDER_DESC,
+				control: { type: "text", key: "newFileLocation", placeholder: "예: Books" },
+			},
+			{
+				name: "책 노트 제목",
+				desc: FILENAME_DESC,
+				control: { type: "text", key: "newFileNameFormat", placeholder: "{{title}}" },
+			},
+			{
+				name: "템플릿",
+				desc: buildTemplateDesc(),
+				control: { type: "toggle", key: "useCustomTemplate" },
+			},
+			{
+				name: "커스텀 템플릿 내용",
+				desc: CUSTOM_TEMPLATE_DESC,
+				render: (setting) =>
+					this.addTemplateTextArea(
+						setting.setName("커스텀 템플릿 내용").setDesc(CUSTOM_TEMPLATE_DESC)
+					),
+			},
+			{
+				name: "노트 생성 후 열기",
+				desc: "노트를 생성한 뒤 자동으로 열지 여부를 정합니다.",
+				control: { type: "toggle", key: "autoOpenNewNote" },
+			},
+			{
+				name: "검색 목록에 책 표지 이미지 보여주기",
+				desc: "검색 결과 목록에 책 표지 이미지를 보여줄지 정합니다.",
+				control: { type: "toggle", key: "showCoverImagesInSearch" },
+			},
+		];
+	}
+
+	getControlValue(key: string): unknown {
+		return this.plugin.settings[key as keyof KakaoBookSearchSettings];
+	}
+
+	/* 선언형 컨트롤 값이 바뀔 때 호출됩니다. 저장 전에 값을 정리합니다. */
+	async setControlValue(key: string, value: unknown): Promise<void> {
+		const settings = this.plugin.settings;
+		switch (key) {
+			case "apiKey":
+				settings.apiKey = cleanApiKey(String(value));
+				break;
+			case "newFileLocation":
+				settings.newFileLocation = String(value).trim();
+				break;
+			case "newFileNameFormat":
+				settings.newFileNameFormat = String(value);
+				break;
+			case "useCustomTemplate":
+			case "autoOpenNewNote":
+			case "showCoverImagesInSearch":
+				settings[key] = Boolean(value);
+				break;
+			default:
+				return;
+		}
+		await this.plugin.saveSettings();
+	}
+
+	/**
+	 * 옵시디언 1.13.0 미만 사용자를 위한 옛 방식(직접 그리기)입니다.
+	 * 1.13.0 이상에서는 getSettingDefinitions()가 대신 쓰이므로 호출되지 않습니다.
+	 */
 	display(): void {
 		const { containerEl } = this;
 		containerEl.empty();
 
-		const apiKeySetting = new Setting(containerEl).setName("카카오 REST API 키");
-		const apiKeyLine1 = apiKeySetting.descEl.createEl("div");
-		apiKeyLine1.appendText("카카오 ");
-		apiKeyLine1.createEl("a", {
-			text: "디벨로퍼스(developers.kakao.com)",
-			href: "https://developers.kakao.com",
-		});
-		apiKeyLine1.appendText(' 앱의 "요약 정보" 화면에 있는 REST API 키를 입력하세요.');
-
-		const apiKeyLine2 = apiKeySetting.descEl.createEl("div");
-		apiKeyLine2.createEl("b", {
-			text: '⚠️ 앞에 "KakaoAK"라는 글자는 붙이지 마세요.',
-		});
-		apiKeyLine2.appendText(" 키 값(영문/숫자 32자리)만 그대로 붙여넣으세요.");
-
-		apiKeySetting.descEl.createEl("div", {
-			text: "예시: 0228080a4c60fa527c0680e9b0a1241a",
-		});
-
-		apiKeySetting.addText((text) =>
-			text
-				.setPlaceholder("REST API 키")
-				.setValue(this.plugin.settings.apiKey)
-				.onChange(async (value) => {
-					// 공백(앞뒤/중간)과, 실수로 같이 붙여넣었을 수 있는
-					// "KakaoAK" 접두어를 자동으로 제거합니다.
-					this.plugin.settings.apiKey = value
-						.replace(/\s+/g, "")
-						.replace(/^KakaoAK/i, "");
-					await this.plugin.saveSettings();
-				})
-		);
-
 		new Setting(containerEl)
-			.setName("연결 테스트")
-			.setDesc(
-				"입력한 API 키로 실제 카카오 서버에 테스트 검색 요청을 보내 정상 작동하는지 확인합니다."
-			)
-			.addButton((button) =>
-				button
-					.setButtonText("테스트 요청 보내기")
-					.setCta()
-					.onClick(async () => {
-						button.setDisabled(true);
-						button.setButtonText("테스트 중...");
-						await this.plugin.testApiKey();
-						button.setDisabled(false);
-						button.setButtonText("테스트 요청 보내기");
+			.setName("카카오 REST API 키")
+			.setDesc(buildApiKeyDesc())
+			.addText((text) =>
+				text
+					.setPlaceholder("REST API 키")
+					.setValue(this.plugin.settings.apiKey)
+					.onChange(async (value) => {
+						this.plugin.settings.apiKey = cleanApiKey(value);
+						await this.plugin.saveSettings();
 					})
 			);
 
+		this.addTestButton(new Setting(containerEl).setName("연결 테스트").setDesc(TEST_DESC));
+
 		new Setting(containerEl)
 			.setName("책 노트 저장 경로")
-			.setDesc("생성된 책 노트가 저장될 폴더 경로입니다. 비워두면 Vault 최상위에 생성됩니다. 예: Books")
+			.setDesc(FOLDER_DESC)
 			.addText((text) =>
 				text
 					.setPlaceholder("예: Books")
@@ -491,9 +627,7 @@ class KakaoBookSearchSettingTab extends PluginSettingTab {
 
 		new Setting(containerEl)
 			.setName("책 노트 제목")
-			.setDesc(
-				"생성될 노트의 파일명 형식입니다. 사용 가능한 변수: {{title}} {{authors}} {{translators}} {{publisher}} {{isbn}} {{date}}"
-			)
+			.setDesc(FILENAME_DESC)
 			.addText((text) =>
 				text
 					.setPlaceholder("{{title}}")
@@ -504,45 +638,21 @@ class KakaoBookSearchSettingTab extends PluginSettingTab {
 					})
 			);
 
-		/* ---------------- 템플릿 ---------------- */
-		const templateSetting = new Setting(containerEl).setName("템플릿");
-		templateSetting.descEl.createEl("div", {
-			text: "켜면 아래 텍스트박스에 입력한 커스텀 템플릿을 사용하고, 끄면 기본 템플릿을 사용합니다.",
-		});
-		templateSetting.descEl.createEl("div", {
-			text: "사용 가능한 변수: {{title}} {{authors}}/{{author}} {{translators}} {{publisher}} {{isbn}} {{price}} {{sale_price}} {{status}} {{thumbnail}}/{{coverUrl}} {{url}}/{{link}} {{contents}} {{date}}/{{publishDate}} {{year}} {{now}} {{now_date}}",
-		});
-		templateSetting.descEl.createEl("div", { text: "기본 템플릿 예시:" });
-		templateSetting.descEl.createEl("pre", {
-			cls: "kakao-book-search-template-example",
-			text: DEFAULT_TEMPLATE,
-		});
-		templateSetting.addToggle((toggle) =>
-			toggle
-				.setValue(this.plugin.settings.useCustomTemplate)
-				.onChange(async (value) => {
-					this.plugin.settings.useCustomTemplate = value;
-					await this.plugin.saveSettings();
-				})
-		);
-
 		new Setting(containerEl)
-			.setName("커스텀 템플릿 내용")
-			.setDesc(
-				"위 토글이 켜져 있을 때 실제로 사용되는 템플릿입니다. 기본 템플릿을 그대로 복사해서 자유롭게 고쳐 쓰세요."
-			)
-			.setClass("kakao-book-search-template-setting")
-			.addTextArea((text) => {
-				text
-					.setPlaceholder(DEFAULT_TEMPLATE)
-					.setValue(this.plugin.settings.customTemplateText)
+			.setName("템플릿")
+			.setDesc(buildTemplateDesc())
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.useCustomTemplate)
 					.onChange(async (value) => {
-						this.plugin.settings.customTemplateText = value;
+						this.plugin.settings.useCustomTemplate = value;
 						await this.plugin.saveSettings();
-					});
-				text.inputEl.rows = 12;
-				text.inputEl.addClass("kakao-book-search-template-textarea");
-			});
+					})
+			);
+
+		this.addTemplateTextArea(
+			new Setting(containerEl).setName("커스텀 템플릿 내용").setDesc(CUSTOM_TEMPLATE_DESC)
+		);
 
 		new Setting(containerEl)
 			.setName("노트 생성 후 열기")
