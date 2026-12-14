@@ -1,7 +1,7 @@
 [tools]
 # GitHub Actions 릴리즈 워크플로우(.github/workflows/release.yml)와
 # 같은 버전으로 맞춰뒀습니다.
-node = "20"
+node = "24"
 
 [tasks.release]
 description = "버전을 입력받아 manifest.json/versions.json을 갱신하고 태그를 push합니다"
