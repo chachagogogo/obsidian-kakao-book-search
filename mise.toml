@@ -6,7 +6,7 @@ node = "24"
 [tasks.release]
 description = "버전을 입력받아 manifest.json/versions.json을 갱신하고 태그를 push합니다"
 raw = true
-run = """
+run = '''
 #!/usr/bin/env bash
 set -euo pipefail
 
@@ -58,4 +58,4 @@ git tag "${NEW_VERSION}"
 git push origin "${NEW_VERSION}"
 
 echo "✅ ${NEW_VERSION} 태그를 push했습니다. GitHub Actions에서 빌드/릴리즈가 자동으로 진행됩니다."
-"""
+'''
